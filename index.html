@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PNG to SVG Converter</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
+</head>
+
+<body>
+  <div class="app-container">
+
+    <!-- LEFT SIDEBAR: Upload, Original Image, Trace Settings -->
+    <aside class="sidebar left-sidebar">
+      <div class="sidebar-header">
+        <div class="brand" style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <div>
+            <h1>png2svg</h1>
+            <p>PNG → SVG</p>
+          </div>
+          <button id="themeToggle" class="btn outline" style="padding: 6px; border-radius: 50%;" title="Toggle Theme">
+            <!-- Sun Icon (shown in dark mode) -->
+            <svg class="sun-icon" viewBox="0 0 24 24" fill="none" style="width: 20px; height: 20px;">
+              <path
+                d="M12 4V2M12 22V20M4 12H2M22 12H20M17.6569 6.34315L19.0711 4.92893M6.34315 17.6569L4.92893 19.0711M17.6569 17.6569L19.0711 19.0711M6.34315 6.34315L4.92893 4.92893M16 12C16 14.2091 14.2091 16 12 16C9.79086 16 8 14.2091 8 12C8 9.79086 9.79086 8 12 8C14.2091 8 16 9.79086 16 12Z"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <!-- Moon Icon (shown in light mode) -->
+            <svg class="moon-icon" viewBox="0 0 24 24" fill="none" style="display: none; width: 20px; height: 20px;">
+              <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-content">
+
+        <div id="dropzone" class="dropzone empty">
+          <div class="drop-content">
+            <svg viewBox="0 0 24 24" fill="none" class="upload-icon">
+              <path d="M7 16V21H17V16H21L12 7L3 16H7ZM12 2L15 5H9L12 2Z" fill="currentColor" />
+            </svg>
+            <h2>Drag Image</h2>
+            <p>PNG format</p>
+            <input type="file" id="fileInput" accept="image/png" hidden>
+            <button id="browseBtn" class="btn primary mt-3"
+              onclick="document.getElementById('fileInput').click()">Browse
+              Files</button>
+          </div>
+        </div>
+
+        <div id="originalImagePreview" style="display: none; margin-bottom: 12px;">
+          <h3 class="section-title">Original Image</h3>
+          <p id="fileNameDisplay"
+            style="font-size: 11px; color: var(--primary); margin-bottom: 8px; font-weight: 500; word-break: break-all;">
+          </p>
+          <div class="canvas-container checkered-bg"
+            style="display: flex; justify-content: center; align-items: center; border-radius: 8px; max-height: 200px; padding: 4px; border: 1px solid var(--border-color); margin-bottom: 8px;">
+            <canvas id="canvas" style="max-height: 190px; object-fit: contain;"></canvas>
+          </div>
+          <div id="info" class="status-badge block-badge text-center">No image loaded</div>
+        </div>
+
+        <div class="control-group">
+          <h3>Trace Settings</h3>
+
+          <div class="control-item">
+            <div class="control-header">
+              <label>Trace Mode</label>
+            </div>
+            <select id="tracePreset"
+              style="width: 100%; padding: 6px 8px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; font-size: 13px; cursor: pointer;">
+              <option value="default" selected>Default</option>
+              <option value="fast">Fast (Low Detail)</option>
+              <option value="detailed">Detailed (High Quality)</option>
+              <option value="smoothcurves">Smooth Curves</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+
+          <div class="control-item">
+            <div class="control-header">
+              <label>Quality (DPI)</label>
+            </div>
+            <input type="number" id="dpi" value="72">
+          </div>
+
+          <div class="control-item">
+            <div class="control-header">
+              <label>Threshold</label>
+              <span id="thresholdVal">128</span>
+            </div>
+            <input type="range" id="threshold" min="0" max="255" value="128">
+          </div>
+
+          <div class="control-item">
+            <div class="control-header">
+              <label>Smoothing</label>
+              <span id="smoothVal">2</span>
+            </div>
+            <input type="range" id="smooth" min="0" max="10" value="2">
+          </div>
+          <button id="updateSvgBtn" class="btn primary block-btn mt-3" style="font-size: 13px;" disabled>Update
+            SVG</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER WORKSPACE: SVG Preview & Zoom Controls -->
+    <main class="main-content center-workspace">
+      <header class="top-bar">
+        <div class="zoom-controls" style="display: none;" id="zoomControls">
+          <button class="btn secondary icon-btn-small" id="zoomOut" title="Zoom Out">
+            <svg viewBox="0 0 24 24" fill="none" class="icon">
+              <path d="M5 11H19V13H5V11Z" fill="currentColor" />
+            </svg>
+          </button>
+          <span id="zoomLevel" class="zoom-level">100%</span>
+          <button class="btn secondary icon-btn-small" id="zoomIn" title="Zoom In">
+            <svg viewBox="0 0 24 24" fill="none" class="icon">
+              <path d="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z" fill="currentColor" />
+            </svg>
+          </button>
+          <button class="btn secondary icon-btn-small" id="zoomReset" title="Reset Zoom">
+            <svg viewBox="0 0 24 24" fill="none" class="icon">
+              <path
+                d="M3 12C3 7.02944 7.02944 3 12 3C15.932 3 19.2787 5.524 20.5 9H18.318C17.228 6.643 14.838 5 12 5C8.13401 5 5 8.13401 5 12C5 15.866 8.13401 19 12 19C14.838 19 17.228 17.357 18.318 15H20.5C19.2787 18.476 15.932 21 12 21C7.02944 21 3 16.9706 3 12ZM14.5 12L21 8.5V15.5L14.5 12Z"
+                fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+        <div id="processingLoader" class="loader" style="display: none; margin-left: 16px;"></div>
+      </header>
+
+      <div id="workspace" class="workspace empty-workspace">
+        <div class="placeholder-text" id="workspacePlaceholder">Upload an image to start tracing</div>
+        <div id="svgPreviewWrapper" class="svg-container checkered-bg" style="display: none;">
+          <div id="svgPreview" class="svg-transformer"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: SVG Controls -->
+    <aside class="sidebar right-sidebar">
+      <div class="sidebar-header">
+        <h3
+          style="margin: 0; font-size: 13px; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px; font-weight: 600;">
+          Vector Editing</h3>
+      </div>
+      <div class="sidebar-content">
+        <div id="svgControls" class="control-group"
+          style="display: none; border: none; background: transparent; padding: 0; margin: 0;">
+
+          <button id="invertColorBtn" class="btn secondary icon-btn">
+            <svg viewBox="0 0 24 24" fill="none" class="icon">
+              <path
+                d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM12 20V4C16.4183 4 20 7.58172 20 12C20 16.4183 16.4183 20 12 20Z"
+                fill="currentColor" />
+            </svg>
+            <span id="invertToggleText">Invert Colors (OFF)</span>
+          </button>
+
+          <!-- Dynamic Selection Styling -->
+          <div id="stylingControlsWrapper" class="disabled-control transition-wrapper">
+            <div class="color-controls mt-3">
+              <div class="color-picker-wrapper"
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <label style="margin-bottom: 0;">Fill</label>
+                <label
+                  style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer; color: var(--text-muted);">
+                  <input type="checkbox" id="fillEnableCheck" checked style="accent-color: var(--primary);">
+                  Enable Fill
+                </label>
+              </div>
+              <div class="color-picker-wrapper">
+                <input type="color" id="fillColor" value="#000000">
+              </div>
+              <div class="color-picker-wrapper mt-2">
+                <label>Stroke</label>
+                <input type="color" id="strokeColor" value="#000000">
+              </div>
+            </div>
+
+            <div class="control-item mt-3">
+              <div class="control-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <label>Stroke Width</label>
+                <div style="display: flex; align-items: center; gap: 4px;">
+                  <input type="number" id="strokeWidthInput" value="0" step="0.1" min="0" max="5"
+                    style="width: 50px; background: var(--bg-dark); border: 1px solid var(--border-color); color: var(--text-main); border-radius: 4px; padding: 2px 4px; text-align: right; font-family: inherit; font-size: 13px;">
+                  <span style="font-size: 12px; color: var(--text-muted);">mm</span>
+                </div>
+                <span id="strokeWidthVal" style="display: none;">0</span>
+              </div>
+              <input type="range" id="strokeWidth" min="0" max="5" step="0.1" value="0">
+            </div>
+          </div>
+
+          <div class="layers-panel mt-3">
+            <div class="control-header" style="align-items: center;">
+              <label style="margin: 0;">Layers</label>
+              <div class="layer-actions">
+                <button id="selectAllLayers" class="btn outline" style="padding: 2px 8px; font-size: 11px;">Show
+                  All</button>
+                <button id="deselectAllLayers" class="btn outline"
+                  style="padding: 2px 8px; font-size: 11px; margin-left: 4px;">Hide All</button>
+              </div>
+            </div>
+            <div id="layersList" class="layers-list"></div>
+            <div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;">
+              <button id="clearSelectionBtn" class="btn secondary"
+                style="flex: 1; display: none; padding: 6px; font-size: 11px;">Clear</button>
+              <button id="mergeLayers" class="btn secondary" style="flex: 2; padding: 6px; font-size: 11px;"
+                disabled>Merge
+                (0)</button>
+              <button id="groupLayersBtn" class="btn secondary" style="flex: 1; padding: 6px; font-size: 11px;" disabled
+                title="Ctrl+G">Group</button>
+              <button id="ungroupLayersBtn" class="btn secondary" style="flex: 1; padding: 6px; font-size: 11px;"
+                disabled title="Ctrl+Shift+G">Ungroup</button>
+            </div>
+          </div>
+
+          <div class="actions mt-3">
+            <button id="downloadBtn" class="btn primary block-btn" disabled>Download SVG</button>
+            <button id="viewNewTab" class="btn secondary outline block-btn mt-2" disabled>View in New Tab</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+  <script src="app.js"></script>
+</body>
+
+</html>
